@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carnival Duel — a 30-second shooting gallery</title>
+<meta name="description" content="Cork guns, balloons and tin ducks. Thirty seconds, one rival, no violence. Share a link and duel asynchronously.">
+<meta name="theme-color" content="#0f0a1e">
+<meta property="og:title" content="Carnival Duel">
+<meta property="og:description" content="Thirty seconds. Six corks. One rival. Beat a friend's score on the exact same round.">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<main class="app">
+
+  <!-- ───────────────────────── title ───────────────────────── -->
+  <section id="screen-title" class="screen screen--active">
+    <div class="panel">
+      <div class="bulbs" aria-hidden="true"></div>
+      <p class="kicker">Est. 1904 · Shooting Gallery</p>
+      <h1 class="title"><span>Carnival</span><span class="title__b">Duel</span></h1>
+      <p class="tagline">Thirty seconds. Six corks. One rival.</p>
+
+      <div id="challenge-banner" class="challenge is-hidden">
+        <p class="challenge__label">A challenge, waiting for you</p>
+        <p class="challenge__who"><strong id="challenger-name">Someone</strong> shot <strong id="challenger-score">0</strong></p>
+        <p class="challenge__sub">Same thirty seconds. Same balloons. Beat it.</p>
+      </div>
+
+      <label class="field">
+        <span>Your name</span>
+        <input id="name-input" maxlength="12" placeholder="Shooter" autocomplete="off" spellcheck="false" aria-label="Your name">
+      </label>
+
+      <div class="actions">
+        <button id="btn-start" class="btn btn--primary">Start shooting</button>
+        <button id="btn-how" class="btn btn--ghost" aria-expanded="false" aria-controls="how">How to play</button>
+      </div>
+
+      <ul id="how" class="how is-hidden">
+        <li><b>Aim</b> with the mouse or your finger. <b>Click</b> or <b>tap</b> to fire.</li>
+        <li>Six corks, then a short reload. Make them count.</li>
+        <li>Balloon <b>100</b> · Tin duck <b>150</b> · Can <b>60</b> · Gold duck <b>500</b></li>
+        <li>Hit three in a row for <b>×2</b>, six for <b>×3</b>, nine for <b>×4</b>. A miss breaks the streak.</li>
+      </ul>
+
+      <p class="best">Your best <strong id="best-score">0</strong></p>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── play ───────────────────────── -->
+  <section id="screen-play" class="screen screen--wide">
+    <div class="stage">
+      <canvas id="canvas" aria-label="Carnival shooting gallery: balloons, tin ducks and cans behind a rail"></canvas>
+
+      <div class="hud">
+        <div class="hud__top">
+          <div class="hud__score-wrap">
+            <span class="hud__label">Score</span>
+            <span id="hud-score" class="hud__score">0</span>
+          </div>
+          <div class="hud__clock-wrap">
+            <span id="hud-timer" class="hud__clock">30.0</span>
+          </div>
+          <div class="hud__tools">
+            <button id="btn-sound" class="icon-btn" aria-label="Toggle sound" aria-pressed="true" title="Sound">♪</button>
+          </div>
+        </div>
+
+        <div class="hud__bottom">
+          <div id="hud-ammo" class="ammo" aria-hidden="true"></div>
+          <div id="hud-combo" class="combo is-hidden"><span>×1</span></div>
+        </div>
+      </div>
+
+      <div id="countdown" class="countdown is-hidden" aria-hidden="true"></div>
+
+      <div id="replay-bar" class="replay-bar is-hidden">
+        <span>Replaying the duel</span>
+        <button id="btn-skip" class="btn btn--small">Skip</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── results ───────────────────────── -->
+  <section id="screen-results" class="screen">
+    <div class="panel">
+      <div class="bulbs" aria-hidden="true"></div>
+
+      <div id="verdict" class="verdict is-hidden"></div>
+
+      <div class="scoreboard">
+        <div class="scoreboard__side">
+          <span class="scoreboard__name" id="score-you-name">You</span>
+          <span class="scoreboard__value" id="score-you">0</span>
+        </div>
+        <div id="score-vs" class="scoreboard__vs is-hidden">vs</div>
+        <div id="scoreboard-them" class="scoreboard__side is-hidden">
+          <span class="scoreboard__name" id="score-them-name">Rival</span>
+          <span class="scoreboard__value" id="score-them">0</span>
+        </div>
+      </div>
+
+      <p id="results-note" class="results-note"></p>
+
+      <div class="share">
+        <label class="share__label" for="share-link">Your challenge link</label>
+        <div class="share__row">
+          <input id="share-link" readonly spellcheck="false" aria-label="Your challenge link">
+          <button id="btn-copy" class="btn btn--primary btn--compact">Copy</button>
+        </div>
+        <p class="hint">Send it to anyone. They get the exact same thirty seconds, on their own schedule.</p>
+      </div>
+
+      <div class="actions">
+        <button id="btn-watch" class="btn btn--ghost is-hidden">Watch the duel</button>
+        <button id="btn-again" class="btn">Rematch</button>
+        <button id="btn-new" class="btn btn--ghost">New round</button>
+        <button id="btn-home" class="btn btn--ghost">Home</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
