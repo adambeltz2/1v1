@@ -58,7 +58,9 @@ function boot() {
   const endpoint = `https://${GOATCOUNTER_SITE}.goatcounter.com/count`;
   const script = document.createElement("script");
   script.async = true;
-  script.src = `https://${GOATCOUNTER_SITE}.goatcounter.com/count.js`;
+  /* count.js only exists on GoatCounter's CDN; the site subdomain serves the
+     /count endpoint alone and answers 404 for /count.js. */
+  script.src = "https://gc.zgo.at/count.js";
   /* count.js reads the endpoint from this attribute, so set it as if it had
      been written into the page by hand. */
   script.setAttribute("data-goatcounter", endpoint);
