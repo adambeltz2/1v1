@@ -55,16 +55,23 @@ class World {
     this.targets.sort((a, b) => a.y - b.y);
   }
 
-  targetAt(x, y) {
+  /* Every target the shot line passes through, nearest first. A cork does not
+     stop at the first thing it meets, so a stack pops all at once. */
+  targetsAt(x, y) {
+    const hits = [];
     for (let i = this.targets.length - 1; i >= 0; i--) {
       const t = this.targets[i];
       if (t.u < 0) continue;
       const box = HITBOX[t.kind] ?? HITBOX.balloon;
       const dx = x - (t.x + box.cx);
       const dy = y - (t.y + box.cy);
-      if ((dx * dx) / (box.rx * box.rx) + (dy * dy) / (box.ry * box.ry) <= 1) return t;
+      if ((dx * dx) / (box.rx * box.rx) + (dy * dy) / (box.ry * box.ry) <= 1) hits.push(t);
     }
-    return null;
+    return hits;
+  }
+
+  targetAt(x, y) {
+    return this.targetsAt(x, y)[0] ?? null;
   }
 
   remove(target) {
@@ -304,7 +311,8 @@ export class Game {
     this.sound.shot();
 
     const shot = { t: Math.round(this.roundTime * 100) / 100, x: Math.round(x), y: Math.round(y), kind: "miss" };
-    const target = this.world.targetAt(x, y);
+    const hits = this.world.targetsAt(x, y);
+    const target = hits[0] ?? null;
 
     this.tracers.push({
       x0: this.muzzlePos.x,
@@ -317,24 +325,31 @@ export class Game {
     });
 
     if (target) {
+      // The log keeps the nearest kind; the streak climbs through the stack.
       shot.kind = target.kind;
-      this.world.remove(target);
-      this.streak += 1;
-      const mult = comboMultiplier(this.streak);
-      const points = Math.round(TARGET_SPEC[target.kind].score * mult);
-      this.score += points;
 
-      this.burst(target.kind, x, y, target.e.color);
-      this.popups.push({
-        x,
-        y: y - 18,
-        text: mult > 1 ? `+${points}  ×${mult}` : `+${points}`,
-        color: target.kind === "gold" ? "#ffe9a8" : "#fff3d6",
-        size: target.kind === "gold" ? 26 : 20,
-        life: 0.95,
-        max: 0.95,
-      });
-      if (mult > 1) this.shake = 4;
+      for (let i = 0; i < hits.length; i++) {
+        const hit = hits[i];
+        this.world.remove(hit);
+        this.streak += 1;
+        const mult = comboMultiplier(this.streak);
+        const points = Math.round(TARGET_SPEC[hit.kind].score * mult);
+        this.score += points;
+
+        this.burst(hit.kind, hit.x, hit.y, hit.e.color);
+        this.popups.push({
+          x: hit.x,
+          y: hit.y - 18 - i * 22,
+          text: mult > 1 ? `+${points}  ×${mult}` : `+${points}`,
+          color: hit.kind === "gold" ? "#ffe9a8" : "#fff3d6",
+          size: hit.kind === "gold" ? 26 : 20,
+          life: 0.95,
+          max: 0.95,
+        });
+        if (mult > 1) this.shake = 4;
+      }
+
+      if (hits.length > 1) this.shake = 6;
 
       if (target.kind === "gold") this.sound.gold();
       else if (target.kind === "can") this.sound.hitCan();

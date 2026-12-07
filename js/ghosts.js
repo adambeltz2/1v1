@@ -18,7 +18,8 @@ const AMMO_MAX = 6;
 const RELOAD_TIME = 0.9;
 const VALUE_WEIGHT = { balloon: 1, duck: 1.25, can: 0.6, gold: 2.4 };
 
-/** Same rules as the live round, recomputed from a shot log. */
+/** Same rules as the live round, recomputed from a shot log. A shot that pierces a
+   stack is logged as its nearest kind, so this reads low on multi-pop shots. */
 export function scoreShots(shots) {
   let score = 0;
   let streak = 0;
@@ -43,6 +44,9 @@ export function buildGhostRun(seedInt, ghost) {
 
   let time = 0.9;
   let ammo = AMMO_MAX;
+  let streak = 0;
+  let score = 0;
+  let hits = 0;
 
   while (time < ROUND_SECONDS - 0.55) {
     if (ammo <= 0) {
@@ -62,20 +66,29 @@ export function buildGhostRun(seedInt, ghost) {
     const x = clamp(aim.x + (rnd() * 2 - 1) * ghost.jitter, 6, FIELD.w - 6);
     const y = clamp(aim.y + (rnd() * 2 - 1) * ghost.jitter, 6, FIELD.h - 6);
 
-    const box = HITBOX[pick.e.kind];
-    const dx = x - (aim.x + box.cx);
-    const dy = y - (aim.y + box.cy);
-    const hit = (dx * dx) / (box.rx * box.rx) + (dy * dy) / (box.ry * box.ry) <= 1;
+    // The cork passes through whatever it meets, exactly as in the live round.
+    const pierced = options.filter((o) => inside(o.p, o.e.kind, x, y));
+    pierced.sort((a, b) => b.p.y - a.p.y); // nearest first, the order the round scores them
+    const nearest = pierced[0] ?? null;
 
-    if (hit) popped.add(pick.e.id);
+    if (nearest) {
+      for (const o of pierced) {
+        popped.add(o.e.id);
+        streak += 1;
+        const mult = 1 + Math.min(3, Math.floor(streak / 3));
+        score += Math.round((TARGET_SPEC[o.e.kind]?.score ?? 0) * mult);
+      }
+      hits += pierced.length;
+    } else {
+      streak = 0;
+    }
 
     shots.push({
       t: Math.round(time * 100) / 100,
       x: Math.round(x),
       y: Math.round(y),
-      kind: hit ? pick.e.kind : "miss",
+      kind: nearest ? nearest.e.kind : "miss",
     });
-
     ammo -= 1;
     time += ghost.cadence * (0.65 + rnd() * 0.75);
   }
@@ -85,8 +98,8 @@ export function buildGhostRun(seedInt, ghost) {
     name: ghost.name,
     blurb: ghost.blurb,
     shots,
-    score: scoreShots(shots),
-    hits: shots.reduce((n, s) => n + (s.kind === "miss" ? 0 : 1), 0),
+    score,
+    hits,
   };
 }
 
@@ -101,6 +114,13 @@ export function buildHouseLadder(seedInt) {
     if (runs[i].score < floor) runs[i].score = floor;
   }
   return runs;
+}
+
+function inside(p, kind, x, y) {
+  const box = HITBOX[kind] ?? HITBOX.balloon;
+  const dx = x - (p.x + box.cx);
+  const dy = y - (p.y + box.cy);
+  return (dx * dx) / (box.rx * box.rx) + (dy * dy) / (box.ry * box.ry) <= 1;
 }
 
 function visibleTargets(schedule, t, popped) {

@@ -34,6 +34,8 @@ The shot log is 7 bytes per shot (`t` in hundredths of a second, `x`, `y`, hit k
 capped at 120 shots. It is what lets the rival watch your round back at 3× speed, and
 it is re-scored locally with the same rules as the live round (`scoreShots` in
 `js/ghosts.js`), so the log and the score in the URL can disagree — see *Limits*.
+A shot passes through whatever it meets, so one shot can pop a whole stack; the log
+keeps only the nearest kind, and a log-only re-score undercounts those shots.
 
 ## The daily round
 
