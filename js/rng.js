@@ -43,7 +43,7 @@ export function sanitizeSeed(seed) {
   const cleaned = String(seed ?? "")
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "")
-    .slice(0, 8);
+    .slice(0, 12);
   return cleaned || randomSeed();
 }
 

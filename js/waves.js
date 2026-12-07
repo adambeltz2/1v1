@@ -16,6 +16,14 @@ export const TARGET_SPEC = {
   gold: { r: 26, score: 500, life: 0, label: "Gold duck" },
 };
 
+/** Generous hit ellipses, offset where the art sits off-centre. */
+export const HITBOX = {
+  balloon: { cx: 0, cy: 0, rx: 26, ry: 30 },
+  duck: { cx: 0, cy: -5, rx: 31, ry: 24 },
+  gold: { cx: 0, cy: -5, rx: 29, ry: 23 },
+  can: { cx: 0, cy: 0, rx: 15, ry: 26 },
+};
+
 /** Index used in the compressed shot log. */
 export const KIND_INDEX = { miss: 0, balloon: 1, duck: 2, can: 3, gold: 4 };
 

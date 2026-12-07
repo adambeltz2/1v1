@@ -28,6 +28,12 @@
         <p class="challenge__sub">Same thirty seconds. Same balloons. Beat it.</p>
       </div>
 
+      <div id="daily-card" class="daily is-hidden">
+        <p class="daily__label" id="daily-label">Today's round</p>
+        <ul class="daily__pars" id="daily-pars"></ul>
+        <p class="daily__best">Your best today <strong id="daily-best">—</strong></p>
+      </div>
+
       <label class="field">
         <span>Your name</span>
         <input id="name-input" maxlength="12" placeholder="Shooter" autocomplete="off" spellcheck="false" aria-label="Your name">
@@ -102,6 +108,8 @@
         </div>
       </div>
 
+      <ul id="ladder" class="ladder is-hidden"></ul>
+
       <p id="results-note" class="results-note"></p>
 
       <div class="share">
@@ -116,9 +124,12 @@
       <div class="actions">
         <button id="btn-watch" class="btn btn--ghost is-hidden">Watch the duel</button>
         <button id="btn-again" class="btn">Rematch</button>
-        <button id="btn-new" class="btn btn--ghost">New round</button>
+        <button id="btn-new" class="btn btn--ghost">Practice round</button>
         <button id="btn-home" class="btn btn--ghost">Home</button>
       </div>
+
+      <!-- between rounds only; hidden unless HOUSE_AD is filled in (js/adslot.js) -->
+      <aside id="ad-slot" class="ad-slot is-hidden" aria-label="Advertisement"></aside>
     </div>
   </section>
 

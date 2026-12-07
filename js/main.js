@@ -1,9 +1,18 @@
-/* App wiring: screens, name, challenge links, the round, the results. */
+/* App wiring: screens, the daily round, house ghosts, challenge links. */
 
 import { Sound } from "./audio.js";
 import { parseChallenge, buildChallengeUrl, cleanName, copyText } from "./share.js";
-import { randomSeed, sanitizeSeed } from "./rng.js";
+import { randomSeed, sanitizeSeed, seedToInt } from "./rng.js";
 import { Game } from "./game.js";
+import {
+  dailySeed,
+  isDailySeed,
+  dailyLabelFromSeed,
+  readDailyBest,
+  writeDailyBest,
+} from "./daily.js";
+import { buildHouseLadder } from "./ghosts.js";
+import { renderAdSlot } from "./adslot.js";
 
 const $ = (id) => document.getElementById(id);
 const NAME_KEY = "carnival-duel:name";
@@ -24,6 +33,10 @@ const el = {
   banner: $("challenge-banner"),
   bannerName: $("challenger-name"),
   bannerScore: $("challenger-score"),
+  dailyCard: $("daily-card"),
+  dailyLabel: $("daily-label"),
+  dailyPars: $("daily-pars"),
+  dailyBest: $("daily-best"),
   hud: document.querySelector(".hud"),
   scoreOut: $("score-you"),
   scoreYouName: $("score-you-name"),
@@ -33,6 +46,7 @@ const el = {
   scoreVs: $("score-vs"),
   verdict: $("verdict"),
   note: $("results-note"),
+  ladder: $("ladder"),
   shareLink: $("share-link"),
   copyBtn: $("btn-copy"),
   watchBtn: $("btn-watch"),
@@ -42,13 +56,16 @@ const el = {
   skipBtn: $("btn-skip"),
   replayBar: $("replay-bar"),
   soundBtn: $("btn-sound"),
+  adSlot: $("ad-slot"),
 };
 
 const sound = new Sound();
 const challenge = parseChallenge();
+const TODAY = dailySeed();
 
-let currentSeed = sanitizeSeed(challenge.seed ?? randomSeed());
+let currentSeed = sanitizeSeed(challenge.seed ?? TODAY);
 let lastRound = null;
+let pendingGhost = null;
 
 const game = new Game({
   canvas: $("canvas"),
@@ -63,7 +80,7 @@ const game = new Game({
   onEnd: null,
 });
 
-/* ── storage helpers ───────────────────────────────────────────────────── */
+/* ── storage ───────────────────────────────────────────────────────────── */
 
 function readStore(key) {
   try {
@@ -97,11 +114,73 @@ function playerName() {
   return cleanName(el.nameInput.value || readStore(NAME_KEY) || "Shooter");
 }
 
-/* ── screens ───────────────────────────────────────────────────────────── */
+/* ── house ghosts ──────────────────────────────────────────────────────── */
+
+const ghostCache = new Map();
+
+/** The three par runs for a seed, easiest first. Built once per seed. */
+function houseLadder(seed) {
+  if (!ghostCache.has(seed)) {
+    ghostCache.set(seed, buildHouseLadder(seedToInt(seed)));
+  }
+  return ghostCache.get(seed);
+}
+
+/** The ghost standing between you and the next rung. */
+function nextGhost(ladder, score) {
+  return ladder.find((g) => score < g.score) ?? ladder[ladder.length - 1] ?? null;
+}
+
+/* ── state helpers ─────────────────────────────────────────────────────── */
+
+/** What the title screen would start: a challenge's round, else today's. */
+function titleSeed() {
+  return sanitizeSeed(challenge.seed ?? TODAY);
+}
+
+/** The friend challenge, only if we are still playing *that* round. */
+function activeRival() {
+  return challenge.hasResult && challenge.seed === currentSeed ? challenge : null;
+}
 
 function showScreen(name) {
   for (const [key, node] of Object.entries(screens)) {
     node.classList.toggle("screen--active", key === name);
+  }
+}
+
+/* ── title ─────────────────────────────────────────────────────────────── */
+
+function paintTitle() {
+  const seed = titleSeed();
+  const rival = challenge.hasResult && challenge.seed === seed ? challenge : null;
+
+  if (rival) {
+    el.banner.classList.remove("is-hidden");
+    el.bannerName.textContent = rival.name ?? "A friend";
+    el.bannerScore.textContent = rival.score.toLocaleString("en-US");
+    el.startBtn.textContent = "Accept the challenge";
+  } else {
+    el.banner.classList.add("is-hidden");
+    if (isDailySeed(seed)) {
+      el.startBtn.textContent = seed === TODAY ? "Play today's round" : "Play that day's round";
+    } else {
+      el.startBtn.textContent = "Play the shared round";
+    }
+  }
+
+  const showDaily = !rival && isDailySeed(seed);
+  el.dailyCard.classList.toggle("is-hidden", !showDaily);
+  if (showDaily) {
+    const best = readDailyBest(seed);
+    el.dailyLabel.textContent = `${seed === TODAY ? "Today's round" : "Daily round"} · ${dailyLabelFromSeed(seed)}`;
+    el.dailyBest.textContent = best > 0 ? best.toLocaleString("en-US") : "—";
+    el.dailyPars.innerHTML = houseLadder(seed)
+      .map(
+        (g) =>
+          `<li class="${best >= g.score ? "is-cleared" : ""}"><span>${g.name}</span><b>${g.score.toLocaleString("en-US")}</b></li>`,
+      )
+      .join("");
   }
 }
 
@@ -114,6 +193,7 @@ function startRound(seed) {
   showScreen("play");
   el.replayBar.classList.add("is-hidden");
   el.hud.classList.remove("is-hidden");
+  el.ladder.classList.add("is-hidden");
   $("hud-score").textContent = "0";
   $("hud-timer").textContent = "30.0";
 
@@ -128,6 +208,7 @@ function startRound(seed) {
     const previousBest = readBest();
     lastRound = result;
     saveBest(result.score);
+    if (isDailySeed(currentSeed)) writeDailyBest(currentSeed, result.score);
     showResults(result, previousBest);
   };
 
@@ -135,7 +216,9 @@ function startRound(seed) {
 }
 
 function watchDuel() {
-  if (!lastRound || !challenge.shots.length) return;
+  const rival = activeRival();
+  const opponentShots = rival ? rival.shots : pendingGhost?.shots ?? [];
+  if (!lastRound || !opponentShots.length) return;
 
   showScreen("play");
   el.hud.classList.add("is-hidden");
@@ -150,7 +233,7 @@ function watchDuel() {
     seed: currentSeed,
     mode: "replay",
     shotsA: lastRound.shots,
-    shotsB: challenge.shots,
+    shotsB: opponentShots,
     speed: 3,
   });
 }
@@ -160,32 +243,27 @@ function watchDuel() {
 function showResults(result, previousBest = readBest()) {
   showScreen("results");
   el.hud.classList.remove("is-hidden");
+  el.ladder.classList.add("is-hidden");
 
   const mine = Math.round(result.score);
-  const rival = challenge.hasResult ? challenge.score : null;
-  const rivalName = challenge.name ?? "Rival";
+  const rival = activeRival();
+  const daily = !rival && isDailySeed(currentSeed);
+  const ladder = daily ? houseLadder(currentSeed) : [];
+  pendingGhost = daily ? nextGhost(ladder, mine) : null;
 
   el.scoreOut.textContent = mine.toLocaleString("en-US");
   el.scoreYouName.textContent = playerName();
+  el.verdict.classList.remove("is-hidden", "verdict--lose");
+  el.scoreOut.classList.remove("is-win");
 
-  if (rival === null) {
-    el.verdict.classList.add("is-hidden");
-    el.scoreboardThem.classList.add("is-hidden");
-    el.scoreVs.classList.add("is-hidden");
-    el.scoreOut.classList.remove("is-win");
-    el.note.textContent =
-      mine > previousBest && mine > 0
-        ? "A new personal best. Now make someone else sweat."
-        : "Round locked in. Send the link and let them try to beat it.";
-  } else {
+  if (rival) {
+    const rivalName = rival.name ?? "Rival";
     el.scoreboardThem.classList.remove("is-hidden");
     el.scoreVs.classList.remove("is-hidden");
-    el.scoreThem.textContent = rival.toLocaleString("en-US");
+    el.scoreThem.textContent = rival.score.toLocaleString("en-US");
     el.scoreThemName.textContent = rivalName;
 
-    const diff = mine - rival;
-    el.verdict.classList.remove("is-hidden", "verdict--lose");
-
+    const diff = mine - rival.score;
     if (diff > 0) {
       el.verdict.textContent = "You win";
       el.scoreOut.classList.add("is-win");
@@ -193,14 +271,52 @@ function showResults(result, previousBest = readBest()) {
     } else if (diff < 0) {
       el.verdict.textContent = "You lose";
       el.verdict.classList.add("verdict--lose");
-      el.scoreOut.classList.remove("is-win");
       el.note.textContent = `${rivalName} had you by ${Math.abs(diff).toLocaleString("en-US")}. Same round, one more go?`;
     } else {
       el.verdict.textContent = "Dead heat";
-      el.scoreOut.classList.remove("is-win");
       el.note.textContent = "Identical scores. There is only one way to settle this.";
     }
-    if (diff > 0) el.scoreOut.classList.add("is-win");
+  } else if (daily) {
+    el.scoreboardThem.classList.add("is-hidden");
+    el.scoreVs.classList.add("is-hidden");
+
+    const cleared = ladder.filter((g) => mine >= g.score);
+    const next = nextGhost(ladder, mine);
+
+    if (cleared.length) {
+      el.verdict.textContent = `${cleared[cleared.length - 1].name} cleared`;
+      el.scoreOut.classList.add("is-win");
+    } else {
+      el.verdict.textContent = "House wins";
+      el.verdict.classList.add("verdict--lose");
+    }
+
+    if (next && mine < next.score) {
+      el.note.textContent = `${next.name} needs ${(next.score - mine).toLocaleString("en-US")} more.`;
+    } else {
+      el.note.textContent = "Every ghost down. Now send it to a human.";
+    }
+
+    el.ladder.classList.remove("is-hidden");
+    el.ladder.innerHTML = ladder
+      .map((g) => {
+        const done = mine >= g.score;
+        return `<li class="${done ? "is-cleared" : ""}">
+          <span class="ladder__name">${g.name}</span>
+          <span class="ladder__blurb">${g.blurb}</span>
+          <span class="ladder__par">${g.score.toLocaleString("en-US")}</span>
+          <span class="ladder__mark">${done ? "✓" : "—"}</span>
+        </li>`;
+      })
+      .join("");
+  } else {
+    el.scoreboardThem.classList.add("is-hidden");
+    el.scoreVs.classList.add("is-hidden");
+    el.verdict.classList.add("is-hidden");
+    el.note.textContent =
+      mine > previousBest && mine > 0
+        ? "A new personal best. Now make someone else sweat."
+        : "Round locked in. Send the link and let them try to beat it.";
   }
 
   const link = buildChallengeUrl({
@@ -211,16 +327,21 @@ function showResults(result, previousBest = readBest()) {
   });
   el.shareLink.value = link;
 
-  el.watchBtn.classList.toggle("is-hidden", !(rival !== null && challenge.shots.length > 0));
+  const canWatch = rival ? challenge.shots.length > 0 : daily && ladder.length > 0;
+  el.watchBtn.classList.toggle("is-hidden", !canWatch);
+  el.watchBtn.textContent = rival ? "Watch the duel" : `Watch vs ${pendingGhost?.name ?? "Gold"}`;
   el.againBtn.textContent = "Rematch";
 }
 
 /* ── events ────────────────────────────────────────────────────────────── */
 
-el.startBtn.addEventListener("click", () => startRound(currentSeed));
+el.startBtn.addEventListener("click", () => startRound(titleSeed()));
 el.againBtn.addEventListener("click", () => startRound(currentSeed));
 el.newBtn.addEventListener("click", () => startRound(randomSeed()));
-el.homeBtn.addEventListener("click", () => showScreen("title"));
+el.homeBtn.addEventListener("click", () => {
+  paintTitle();
+  showScreen("title");
+});
 el.watchBtn.addEventListener("click", watchDuel);
 
 el.skipBtn.addEventListener("click", () => {
@@ -262,11 +383,5 @@ el.bestScore.textContent = readBest().toLocaleString("en-US");
 el.soundBtn.setAttribute("aria-pressed", sound.muted ? "false" : "true");
 el.soundBtn.textContent = sound.muted ? "✕" : "♪";
 
-if (challenge.hasResult) {
-  el.banner.classList.remove("is-hidden");
-  el.bannerName.textContent = challenge.name ?? "A friend";
-  el.bannerScore.textContent = challenge.score.toLocaleString("en-US");
-  el.startBtn.textContent = "Accept the challenge";
-} else if (challenge.seed) {
-  el.startBtn.textContent = "Play the shared round";
-}
+renderAdSlot(el.adSlot);
+paintTitle();

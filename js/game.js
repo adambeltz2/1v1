@@ -1,6 +1,6 @@
 /* The round engine: world (seeded targets), shooting, scoring, replay. */
 
-import { FIELD, ROUND_SECONDS, TARGET_SPEC, buildSchedule, positionOf } from "./waves.js";
+import { FIELD, ROUND_SECONDS, TARGET_SPEC, buildSchedule, positionOf, HITBOX } from "./waves.js";
 import { seedToInt } from "./rng.js";
 import { Renderer } from "./render.js";
 
@@ -10,12 +10,7 @@ const SHOT_COOLDOWN = 0.08;
 const COUNTDOWN_TIME = 2.0;
 
 /** Generous hit ellipses, offset where the art sits off-centre. */
-const HITBOX = {
-  balloon: { cx: 0, cy: 0, rx: 26, ry: 30 },
-  duck: { cx: 0, cy: -5, rx: 31, ry: 24 },
-  gold: { cx: 0, cy: -5, rx: 29, ry: 23 },
-  can: { cx: 0, cy: 0, rx: 15, ry: 26 },
-};
+/** Generous hit ellipses, offset where the art sits off-centre. */
 
 class World {
   constructor(seedInt) {
