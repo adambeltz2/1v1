@@ -13,6 +13,7 @@ import {
 } from "./daily.js";
 import { buildHouseLadder } from "./ghosts.js";
 import { renderAdSlot } from "./adslot.js";
+import { track } from "./stats.js";
 
 const $ = (id) => document.getElementById(id);
 const NAME_KEY = "carnival-duel:name";
@@ -143,6 +144,22 @@ function activeRival() {
   return challenge.hasResult && challenge.seed === currentSeed ? challenge : null;
 }
 
+/** Which kind of round this is, for counters only. */
+function roundMode(seed) {
+  if (!isDailySeed(seed)) return "practice";
+  return activeRival() ? "challenge" : "daily";
+}
+
+/** The shape of a finished round; never the score and never the name. */
+function trackRound(result) {
+  const mode = roundMode(currentSeed);
+  track("round/finish", mode);
+  if (mode === "daily") {
+    const cleared = houseLadder(currentSeed).filter((g) => result.score >= g.score);
+    track("daily/cleared", cleared.length ? cleared[cleared.length - 1].id : "none");
+  }
+}
+
 function showScreen(name) {
   for (const [key, node] of Object.entries(screens)) {
     node.classList.toggle("screen--active", key === name);
@@ -189,6 +206,7 @@ function paintTitle() {
 function startRound(seed) {
   currentSeed = sanitizeSeed(seed);
   writeStore(NAME_KEY, playerName());
+  track("round/start", roundMode(currentSeed));
 
   showScreen("play");
   el.replayBar.classList.add("is-hidden");
@@ -209,6 +227,7 @@ function startRound(seed) {
     lastRound = result;
     saveBest(result.score);
     if (isDailySeed(currentSeed)) writeDailyBest(currentSeed, result.score);
+    trackRound(result);
     showResults(result, previousBest);
   };
 
@@ -219,6 +238,8 @@ function watchDuel() {
   const rival = activeRival();
   const opponentShots = rival ? rival.shots : pendingGhost?.shots ?? [];
   if (!lastRound || !opponentShots.length) return;
+
+  track("replay/watch", rival ? "rival" : "house");
 
   showScreen("play");
   el.hud.classList.add("is-hidden");
@@ -352,6 +373,7 @@ el.skipBtn.addEventListener("click", () => {
 
 el.copyBtn.addEventListener("click", async () => {
   const ok = await copyText(el.shareLink.value);
+  track("share/copy", ok ? "copied" : "manual");
   el.copyBtn.textContent = ok ? "Copied" : "Select";
   if (!ok) {
     el.shareLink.focus();
@@ -385,3 +407,4 @@ el.soundBtn.textContent = sound.muted ? "✕" : "♪";
 
 renderAdSlot(el.adSlot);
 paintTitle();
+track("land", challenge.hasResult ? "challenge" : isDailySeed(titleSeed()) ? "daily" : "seed");

@@ -97,6 +97,7 @@ js/share.js           challenge links + shot log encoding
 js/daily.js           date seeds and per-day best score
 js/ghosts.js          house ghosts and shot-log scoring
 js/adslot.js          optional house-ad slot, off unless configured
+js/stats.js           opt-in usage counters, off outside the live site
 js/rng.js             seeded PRNG and seed helpers
 ```
 
@@ -113,6 +114,31 @@ js/rng.js             seeded PRNG and seed helpers
 
 ## Privacy
 
-No analytics and no third-party requests: the page loads its own files and nothing
-else. Your name and best scores sit in `localStorage`. A challenge link carries your
-name, score and shot log in its query string, so treat the link itself as public.
+Your name and best scores sit in `localStorage`. A challenge link carries your name,
+score and shot log in its query string, so treat the link itself as public.
+
+## Usage tracking
+
+`js/stats.js` counts six things through [GoatCounter](https://www.goatcounter.com/):
+a landing (`daily`, `challenge` or `seed`), a round starting and finishing (with the
+round's kind), which house ghost a daily round cleared, a challenge link being
+copied, and a replay being watched. They arrive as paths such as
+`carnival-duel/round/start/daily`.
+
+Nothing else goes out: no cookies, no names and no scores, so a challenge link never
+lands in an analytics report. `no_onload` is set, so the site never counts a pageview
+per challenge URL; only the events above are counted. GoatCounter's own `q` field
+(the page's query string) is blanked before the first hit is sent, so the `?c=…&n=…`
+of a challenge link is never reported either.
+
+It reports to `https://adambeltz.goatcounter.com`. The subdomain lives in
+`GOATCOUNTER_SITE` at the top of `js/stats.js`; an empty string turns tracking off:
+
+```js
+export const GOATCOUNTER_SITE = "adambeltz"; // "" to turn it off
+```
+
+Even then it only runs on `adambeltz2.github.io`. Anywhere else — localhost, a fork,
+a `file://` copy — the module returns before doing anything: no script is fetched,
+`window.goatcounter` is never created, and the page still makes no third-party
+requests.
