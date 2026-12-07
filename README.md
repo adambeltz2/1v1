@@ -1,9 +1,11 @@
 # Carnival Duel
 
+## ▶ [Play the game →](https://adambeltz2.github.io/1v1/)
+
 A 30-second shooting gallery you play against someone who isn't there. Cork guns,
 balloons, tin ducks; no accounts, no server, no build step.
 
-- **Play:** https://adambeltz2.github.io/1v1/
+- **Play:** [adambeltz2.github.io/1v1](https://adambeltz2.github.io/1v1/)
 - **Daily round:** the same thirty seconds for everyone, every day, against three
   house ghosts.
 - **Duel:** finish a round, copy the link, send it. They get the identical round on
