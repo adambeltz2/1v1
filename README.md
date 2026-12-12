@@ -5,6 +5,9 @@
 A 30-second shooting gallery you play against someone who isn't there. Cork guns,
 balloons, tin ducks; no accounts, no server, no build step.
 
+- **Today's board:** the daily round ranks your best against the house pars and
+  against every real result you have a link for.
+
 - **Play:** [adambeltz2.github.io/1v1](https://adambeltz2.github.io/1v1/)
 - **Daily round:** the same thirty seconds for everyone, every day, against three
   house ghosts.
@@ -53,7 +56,20 @@ copying someone's shot log:
 | Silver | Steady hand | 33 px |
 | Gold | Fair champion | 27 px |
 
-Your best per day is kept in `localStorage` only; there is no global leaderboard yet.
+### The day's board
+
+The results screen shows **Today's board**: the three house pars and every real
+result the device knows about that day, ranked together. A real result gets on the
+board by opening a challenge link — the score, name and shot log are already in the
+URL — and your own best of the day is added as you play. Best score per name, one row
+for you, the top twelve kept and the rest dropped.
+
+There is no server behind it. The board is built in the browser from those links and
+kept in `localStorage`, so it is per device and per browser. A device that has never
+opened a link shows the house pars alone: *No real rivals yet — send your link.*
+
+**Watch** replays the round just ahead of you if it has a shot log, whether that is a
+human or a ghost, so the score you have to beat can be watched back.
 
 ## Scoring
 
@@ -97,6 +113,7 @@ js/render.js          canvas booth art, targets, gun, reticle
 js/audio.js           Web Audio synth (no audio files)
 js/share.js           challenge links + shot log encoding
 js/daily.js           date seeds and per-day best score
+js/board.js           the day's board: real results kept on this device
 js/ghosts.js          house ghosts and shot-log scoring
 js/adslot.js          optional house-ad slot, off unless configured
 js/stats.js           opt-in usage counters, off outside the live site
@@ -106,8 +123,8 @@ js/rng.js             seeded PRNG and seed helpers
 ## Limits
 
 - **Scores are not verified.** Everything runs in the browser, so the score and shot
-  log in a link are whatever the sender's browser reported. Fine among friends; not
-  a leaderboard.
+  log in a link are whatever the sender's browser reported, and the day's board takes
+  them at their word. Fine among friends; not a ranking you can trust at scale.
 - **Ghost replays are reconstructions.** The replay shows the round your rival's log
   describes, not a screen recording of it.
 - **Local bests are per device and per browser.** Clearing site data clears them.
