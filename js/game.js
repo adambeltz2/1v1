@@ -149,6 +149,7 @@ export class Game {
     this.lastTickSec = 99;
     this.queueA = shotsA.slice().sort((a, b) => a.t - b.t);
     this.queueB = shotsB.slice().sort((a, b) => a.t - b.t);
+    this.replayStreak = { A: 0, B: 0 };
 
     if (mode === "replay") {
       this.state = "live";
@@ -267,10 +268,10 @@ export class Game {
 
     if (this.mode === "replay") {
       while (this.queueA.length && this.queueA[0].t <= this.roundTime) {
-        this.replayShot(this.queueA.shift(), "#a9dcff");
+        this.replayShot(this.queueA.shift(), "#a9dcff", "A");
       }
       while (this.queueB.length && this.queueB[0].t <= this.roundTime) {
-        this.replayShot(this.queueB.shift(), "#ffce85");
+        this.replayShot(this.queueB.shift(), "#ffce85", "B");
       }
     } else {
       const remaining = ROUND_SECONDS - this.roundTime;
@@ -366,7 +367,7 @@ export class Game {
     this.syncHud(true);
   }
 
-  replayShot(shot, color) {
+  replayShot(shot, color, team = "A") {
     this.tracers.push({
       x0: shot.x - 26,
       y0: shot.y + 70,
@@ -385,20 +386,47 @@ export class Game {
       max: 0.22,
       color,
     });
-    if (shot.kind && shot.kind !== "miss") {
-      const target = this.world.targetAt(shot.x, shot.y);
-      this.burst(shot.kind, shot.x, shot.y, target?.e.color ?? "#f0a33c");
+    if (!shot.kind || shot.kind === "miss") {
+      this.replayStreak[team] = 0;
+      this.burst("miss", shot.x, shot.y, "#cfc0a6");
+      return;
+    }
+
+    /* The same shot pops the same stack it popped live, so the shelf empties
+       in the replay exactly as it did in the round. */
+    const hits = this.world.targetsAt(shot.x, shot.y);
+    if (!hits.length) {
+      // The log rounds its numbers, so a hit can land a hair off the target.
+      this.replayStreak[team] += 1;
+      this.burst(shot.kind, shot.x, shot.y, "#f0a33c");
       this.popups.push({
         x: shot.x,
         y: shot.y - 16,
         text: `+${TARGET_SPEC[shot.kind]?.score ?? 0}`,
-        color: color,
+        color,
         size: 18,
         life: 0.8,
         max: 0.8,
       });
-    } else {
-      this.burst("miss", shot.x, shot.y, "#cfc0a6");
+      return;
+    }
+
+    for (let i = 0; i < hits.length; i++) {
+      const hit = hits[i];
+      this.world.remove(hit);
+      this.replayStreak[team] += 1;
+      const mult = comboMultiplier(this.replayStreak[team]);
+      const points = Math.round(TARGET_SPEC[hit.kind].score * mult);
+      this.burst(hit.kind, hit.x, hit.y, hit.e.color);
+      this.popups.push({
+        x: hit.x,
+        y: hit.y - 18 - i * 22,
+        text: mult > 1 ? `+${points}  ×${mult}` : `+${points}`,
+        color,
+        size: 18,
+        life: 0.8,
+        max: 0.8,
+      });
     }
   }
 
